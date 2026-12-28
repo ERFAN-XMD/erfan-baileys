@@ -41,6 +41,24 @@ const code = await sock.requestPairingCode('923001234567')
 console.log('Pairing code:', code)
 ```
 
+## Erfan helpers (new)
+
+Lightweight, zero-dependency utilities in `helpers/erfan-helpers.js`. They load only when you import them, so socket startup and message handling stay fast — the core is untouched.
+
+```js
+import { toJid, getMessageText, extractChannelId, requestPairing, mapLimit } from './helpers/erfan-helpers.js'
+```
+
+- **JID helpers** — `normalizePhone`, `toJid`, `isGroupJid`, `isNewsletterJid`, `isUserJid`, `jidUser`
+- **Link helpers** — `extractChannelId` (channel link → ID), `extractGroupInviteCode`
+- **Pairing** — `requestPairing(sock, phone)` returns a formatted `ABCD-1234` code, `formatPairingCode`
+- **Message helpers** — `getMessageText` (text/caption, view-once and ephemeral unwrapped), `unwrapMessage`, `isViewOnce`, `mentionJids`
+- **Channel/group actions** — `newsletterReact`, `sendReact`, `createPoll`
+- **Speed helpers** — `retry` with backoff, `mapLimit` concurrency limit (fast without flooding the socket), `chunk`, `sleep`
+- **Formatting** — `formatBytes`, `formatUptime`
+
+Tests: `node test/erfan-helpers.test.mjs`
+
 ## Repository layout
 
 | Package | Path | Description |
