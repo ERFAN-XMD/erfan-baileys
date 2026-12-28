@@ -1,0 +1,62 @@
+# erfan-baileys
+
+**Erfan MD edition of the Baileys WhatsApp Web library.**
+
+`erfan-baileys` is maintained for the [Erfan MD](https://erfanmd.com) WhatsApp bot project, licensed under the MIT License — see [LICENSE](./LICENSE) and [NOTICE](./NOTICE).
+
+## Install
+
+```bash
+npm install erfan-baileys
+```
+
+> The npm package is prepared from `packages/baileys` in this repository. Until it is published, install directly from GitHub:
+
+```bash
+npm install github:ERFAN-XMD/erfan-baileys
+```
+
+## Usage
+
+```js
+import makeWASocket, { useMultiFileAuthState, DisconnectReason } from 'erfan-baileys'
+
+const { state, saveCreds } = await useMultiFileAuthState('auth')
+const sock = makeWASocket({ auth: state })
+
+sock.ev.on('creds.update', saveCreds)
+sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
+  if (connection === 'open') console.log('Connected')
+  if (connection === 'close') {
+    const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut
+    console.log('Connection closed, reconnect:', shouldReconnect)
+  }
+})
+```
+
+For pairing-code login, request a code after the socket is created:
+
+```js
+const code = await sock.requestPairingCode('923001234567')
+console.log('Pairing code:', code)
+```
+
+## Repository layout
+
+| Package | Path | Description |
+|---|---|---|
+| `erfan-baileys` | `packages/baileys/` | The TypeScript WhatsApp Web library (Erfan MD edition). |
+| `baileys-core` | `packages/core/` | Rust to WebAssembly core: binary protocol, Noise, Signal and app-state crypto. |
+| `protococktail` | `packages/proto/` | WhatsApp protobuf schema and generated bindings. |
+| `libsignal` | `packages/libsignal/` | Signal sessions and sender keys. |
+
+## Documentation
+
+Documentation lives at [baileys.wiki](https://baileys.wiki).
+
+## Credits and license
+
+- License: MIT — see [LICENSE](./LICENSE) and [NOTICE](./NOTICE) for the original copyright credit, which is preserved as required.
+- Erfan MD: [erfanmd.com](https://erfanmd.com)
+
+This project is not affiliated with WhatsApp or Meta. Use it responsibly and follow WhatsApp's Terms of Service; automated or bulk messaging can get a number banned.
