@@ -38,9 +38,8 @@ export function formatPairingCode(code = '') {
 export function unwrapMessage(message) {
   let m = message
   for (let i = 0; i < 5 && m; i++) {
-    m = m.ephemeralMessage?.message || m.viewOnceMessage?.message ||
-        m.viewOnceMessageV2?.message || m.documentWithCaptionMessage?.message || m
-    if (!m.ephemeralMessage && !m.viewOnceMessage && !m.viewOnceMessageV2 && !m.documentWithCaptionMessage) break
+    m = m.ephemeralMessage?.message || m.documentWithCaptionMessage?.message || m
+    if (!m.ephemeralMessage && !m.documentWithCaptionMessage) break
   }
   return m || {}
 }
@@ -51,10 +50,6 @@ export function getMessageText(message) {
     m.imageMessage?.caption || m.videoMessage?.caption ||
     m.documentMessage?.caption || ''
 }
-
-export const isViewOnce = message =>
-  !!(message?.viewOnceMessage || message?.viewOnceMessageV2 ||
-     message?.imageMessage?.viewOnce || message?.videoMessage?.viewOnce)
 
 export function mentionJids(text = '') {
   const out = new Set()
@@ -99,10 +94,6 @@ export function formatUptime(ms = 0) {
         m = Math.floor(s % 3600 / 60), sec = s % 60
   return [d && `${d}d`, h && `${h}h`, m && `${m}m`, `${sec}s`].filter(Boolean).join(' ')
 }
-
-export const createPoll = (name, options, selectableCount = 1) => ({
-  poll: { name, values: options, selectableCount }
-})
 
 export async function sendReact(sock, jid, key, emoji) {
   return sock.sendMessage(jid, { react: { text: emoji, key } })

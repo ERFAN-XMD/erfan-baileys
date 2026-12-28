@@ -52,8 +52,8 @@ import { toJid, getMessageText, extractChannelId, requestPairing, mapLimit } fro
 - **JID helpers** — `normalizePhone`, `toJid`, `isGroupJid`, `isNewsletterJid`, `isUserJid`, `jidUser`
 - **Link helpers** — `extractChannelId` (channel link → ID), `extractGroupInviteCode`
 - **Pairing** — `requestPairing(sock, phone)` returns a formatted `ABCD-1234` code, `formatPairingCode`
-- **Message helpers** — `getMessageText` (text/caption, view-once and ephemeral unwrapped), `unwrapMessage`, `isViewOnce`, `mentionJids`
-- **Channel/group actions** — `newsletterReact`, `sendReact`, `createPoll`
+- **Message helpers** — `getMessageText` (text/caption, ephemeral unwrapped), `unwrapMessage`, `mentionJids`
+- **Channel/group actions** — `newsletterReact`, `sendReact`
 - **Speed helpers** — `retry` with backoff, `mapLimit` concurrency limit (fast without flooding the socket), `chunk`, `sleep`
 - **Formatting** — `formatBytes`, `formatUptime`
 
