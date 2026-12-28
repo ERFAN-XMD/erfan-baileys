@@ -110,3 +110,113 @@ export async function requestPairing(sock, phone) {
   if (!number) throw new Error('A valid phone number with country code is required')
   return formatPairingCode(await sock.requestPairingCode(number))
 }
+
+// --- Batch 2: command, group, time and text helpers ---
+
+// Parse ".play song name" -> { command: 'play', args: ['song','name'], text: 'song name' }
+export function parseCommand(text = '', prefix = '.') {
+  const t = String(text).trim()
+  if (!t.startsWith(prefix)) return null
+  const body = t.slice(prefix.length).trim()
+  if (!body) return null
+  const parts = body.split(/\s+/)
+  return { command: parts[0].toLowerCase(), args: parts.slice(1), text: parts.slice(1).join(' ') }
+}
+
+export function extractUrls(text = '') {
+  return [...String(text).matchAll(/https?:\/\/[^\s<>"']+/g)].map(m => m[0].replace(/[).,!?]+$/, ''))
+}
+
+export const isUrl = text => /^https?:\/\/\S+$/.test(String(text).trim())
+
+export function truncate(text = '', max = 100) {
+  const s = String(text)
+  return s.length > max ? s.slice(0, Math.max(0, max - 1)) + '…' : s
+}
+
+export const randomPick = arr => arr[Math.floor(Math.random() * arr.length)]
+
+export function shuffle(arr) {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+// Reject if fn does not finish in time — keeps slow calls from hanging the bot.
+export function withTimeout(promise, ms = 30000, label = 'timeout') {
+  let timer
+  return Promise.race([
+    Promise.resolve(promise).finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(label)), ms) })
+  ])
+}
+
+export function debounce(fn, ms = 300) {
+  let timer
+  return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms) }
+}
+
+// Per-user command cooldown: check(key) -> ms left (0 = allowed), then hit(key).
+export function createCooldown(ms = 3000) {
+  const seen = new Map()
+  return {
+    check(key) {
+      const left = (seen.get(key) || 0) + ms - Date.now()
+      return left > 0 ? left : 0
+    },
+    hit(key) { seen.set(key, Date.now()) },
+    clear(key) { seen.delete(key) }
+  }
+}
+
+export function getMessageType(message) {
+  const m = unwrapMessage(message)
+  return Object.keys(m).find(k => k.endsWith('Message') || k === 'conversation') || null
+}
+
+export function getQuotedText(message) {
+  const m = unwrapMessage(message)
+  const q = m.extendedTextMessage?.contextInfo?.quotedMessage
+  return q ? getMessageText(q) : ''
+}
+
+export const senderJid = msg => msg?.key?.participant || msg?.key?.remoteJid || ''
+
+export function groupAdmins(metadata) {
+  return (metadata?.participants || []).filter(p => p.admin).map(p => p.id)
+}
+
+export function isGroupAdmin(metadata, jid) {
+  return groupAdmins(metadata).includes(jid)
+}
+
+// "2h", "30m", "45s", "1d" -> milliseconds (null if invalid)
+export function parseDuration(input = '') {
+  const m = String(input).trim().toLowerCase().match(/^(\d+)\s*(s|m|h|d)$/)
+  if (!m) return null
+  return Number(m[1]) * { s: 1000, m: 60000, h: 3600000, d: 86400000 }[m[2]]
+}
+
+export function timeAgo(ts) {
+  const s = Math.max(0, Math.floor((Date.now() - Number(ts)) / 1000))
+  if (s < 60) return 'just now'
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`
+  return `${Math.floor(s / 86400)}d ago`
+}
+
+export function waLink(phone, text = '') {
+  const n = normalizePhone(phone)
+  return `https://wa.me/${n}` + (text ? `?text=${encodeURIComponent(text)}` : '')
+}
+
+export function makeVCard(name, phone) {
+  const n = normalizePhone(phone)
+  return ['BEGIN:VCARD', 'VERSION:3.0', `FN:${name}`, `TEL;type=CELL;type=VOICE;waid=${n}:+${n}`, 'END:VCARD'].join('\n')
+}
+
+export function formatCompact(n = 0) {
+  return Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(Number(n) || 0)
+}

@@ -57,6 +57,12 @@ import { toJid, getMessageText, extractChannelId, requestPairing, mapLimit } fro
 - **Speed helpers** — `retry` with backoff, `mapLimit` concurrency limit (fast without flooding the socket), `chunk`, `sleep`
 - **Formatting** — `formatBytes`, `formatUptime`
 
+- **Command helpers** — `parseCommand('.play song')` → command/args/text, `createCooldown` per-user command cooldown
+- **Text helpers** — `extractUrls`, `isUrl`, `truncate`, `randomPick`, `shuffle`, `formatCompact`
+- **Message/group helpers** — `getMessageType`, `getQuotedText`, `senderJid`, `groupAdmins`, `isGroupAdmin`
+- **Time helpers** — `parseDuration('2h')`, `timeAgo`, `withTimeout` (slow calls never hang the bot), `debounce`
+- **Contact helpers** — `waLink` (wa.me link), `makeVCard`
+
 Tests: `node test/erfan-helpers.test.mjs`
 
 ## Repository layout
