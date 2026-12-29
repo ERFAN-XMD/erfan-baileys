@@ -44,3 +44,16 @@ assert.equal(h.waLink('+92 300 1234567', 'hi there'), 'https://wa.me/92300123456
 assert.ok(h.makeVCard('Ali', '923001234567').includes('FN:Ali'))
 assert.equal(h.formatCompact(1500), '1.5K')
 console.log('erfan-helpers batch2: all tests passed')
+
+// batch 3: session refresh helpers (mock socket, no network)
+assert.equal(h.isLidJid('123456@lid'), true)
+assert.equal(h.isLidJid('923001234567@s.whatsapp.net'), false)
+const calls = []
+const mockSock = {
+  assertSessions: async (jids, force) => { calls.push(['assert', jids, force]); return true },
+  sendMessage: async (jid, content) => { calls.push(['send', jid, content.text]); return { key: { id: 'x' } } }
+}
+await h.sendWithFreshSession(mockSock, '123456@lid', { text: 'hi' })
+assert.deepEqual(calls, [['assert', ['123456@lid'], true], ['send', '123456@lid', 'hi']])
+await assert.rejects(() => h.refreshSession({}, '123456@lid'), /assertSessions/)
+console.log('erfan-helpers batch 3: session refresh tests passed')

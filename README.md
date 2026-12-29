@@ -187,6 +187,7 @@ import {
 | **Speed** | `retry`, `mapLimit`, `withTimeout`, `debounce`, `chunk`, `sleep` | Retries with backoff, concurrency limits, timeouts so slow calls never hang the bot |
 | **Time** | `parseDuration`, `timeAgo`, `formatUptime` | `2h` → milliseconds, relative time, uptime formatting |
 | **Contact** | `waLink`, `makeVCard`, `formatBytes` | wa.me links, contact cards, file-size formatting |
+| **Session** | `refreshSession`, `sendWithFreshSession`, `isLidJid` | Force a fresh Signal session before sending when a recipient keeps requesting retries and delivery stalls (upstream WhiskeySockets/Baileys#3556); opt-in, normal sends stay fast |
 
 Run the helper tests with:
 

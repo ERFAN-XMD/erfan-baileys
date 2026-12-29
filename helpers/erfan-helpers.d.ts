@@ -38,3 +38,6 @@ export declare function timeAgo(ts: number): string
 export declare function waLink(phone: string, text?: string): string
 export declare function makeVCard(name: string, phone: string): string
 export declare function formatCompact(n?: number): string
+export declare const isLidJid: (jid: string) => boolean
+export declare function refreshSession(sock: any, jid: string): Promise<boolean>
+export declare function sendWithFreshSession(sock: any, jid: string, content: any, options?: any): Promise<any>

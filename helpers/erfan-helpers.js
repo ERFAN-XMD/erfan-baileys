@@ -220,3 +220,20 @@ export function makeVCard(name, phone) {
 export function formatCompact(n = 0) {
   return Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(Number(n) || 0)
 }
+
+// --- Batch 3: session refresh (upstream issue WhiskeySockets/Baileys#3556) ---
+// A recipient can keep asking for a retry while the resend reuses a stale
+// session, so the message never lands. Forcing a fresh session before the
+// send fixes that case. Opt-in only: normal sends pay no extra cost.
+export const isLidJid = jid => String(jid).endsWith('@lid')
+
+export async function refreshSession(sock, jid) {
+  if (typeof sock?.assertSessions !== 'function')
+    throw new Error('assertSessions is not available in this build')
+  return sock.assertSessions([jid], true)
+}
+
+export async function sendWithFreshSession(sock, jid, content, options) {
+  await refreshSession(sock, jid)
+  return sock.sendMessage(jid, content, options)
+}
