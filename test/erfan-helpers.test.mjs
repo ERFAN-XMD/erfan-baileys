@@ -57,3 +57,23 @@ await h.sendWithFreshSession(mockSock, '123456@lid', { text: 'hi' })
 assert.deepEqual(calls, [['assert', ['123456@lid'], true], ['send', '123456@lid', 'hi']])
 await assert.rejects(() => h.refreshSession({}, '123456@lid'), /assertSessions/)
 console.log('erfan-helpers batch 3: session refresh tests passed')
+
+// batch 4: legacy LID session migration (mock keys store, no network)
+assert.equal(h.legacyLidSessionAddress('22222222222222@lid'), '22222222222222.0')
+assert.equal(h.lidSessionAddress('22222222222222@lid'), '22222222222222_1.0')
+assert.equal(h.lidSessionAddress('22222222222222:3@lid'), '22222222222222_1.3')
+assert.equal(h.legacyLidSessionAddress('22222222222222@lid', 2), '22222222222222.2')
+const store = { session: { '22222222222222.0': 'old-session', '33333333333333.0': 'old2', '33333333333333_1.0': 'new2' } }
+const mockKeys = {
+  get: async (type, ids) => Object.fromEntries(ids.filter(id => store[type][id] != null).map(id => [id, store[type][id]])),
+  set: async data => { for (const [type, entries] of Object.entries(data)) Object.assign(store[type], entries) }
+}
+const mig = await h.migrateLegacyLidSessions(mockKeys, ['22222222222222@lid', '33333333333333@lid', '44444444444444@lid', '923001234567@s.whatsapp.net'])
+assert.deepEqual(mig, { migrated: 1, skipped: 2, missing: 1, migratedIds: ['22222222222222_1.0'] })
+assert.equal(store.session['22222222222222_1.0'], 'old-session') // copied to 7.x address
+assert.equal(store.session['22222222222222.0'], 'old-session')   // legacy kept as backup
+assert.equal(store.session['33333333333333_1.0'], 'new2')        // existing 7.x session untouched
+const mig2 = await h.migrateLegacyLidSessions(mockKeys, ['22222222222222@lid'])
+assert.equal(mig2.migrated, 0) // idempotent: second run migrates nothing
+await assert.rejects(() => h.migrateLegacyLidSessions({}, []), /keys store/)
+console.log('erfan-helpers batch 4: legacy LID session migration tests passed')

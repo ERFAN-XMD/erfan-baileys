@@ -41,3 +41,6 @@ export declare function formatCompact(n?: number): string
 export declare const isLidJid: (jid: string) => boolean
 export declare function refreshSession(sock: any, jid: string): Promise<boolean>
 export declare function sendWithFreshSession(sock: any, jid: string, content: any, options?: any): Promise<any>
+export declare function legacyLidSessionAddress(jid: string, device?: number): string
+export declare function lidSessionAddress(jid: string, device?: number): string
+export declare function migrateLegacyLidSessions(keys: any, lidJids?: string[], opts?: { devices?: number[] }): Promise<{ migrated: number; skipped: number; missing: number; migratedIds: string[] }>

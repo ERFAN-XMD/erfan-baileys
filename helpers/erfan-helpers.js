@@ -237,3 +237,45 @@ export async function sendWithFreshSession(sock, jid, content, options) {
   await refreshSession(sock, jid)
   return sock.sendMessage(jid, content, options)
 }
+
+// --- Batch 4: legacy LID session migration (upstream WhiskeySockets/Baileys#3598) ---
+// 6.7.x stored a LID contact's Signal session under "<lid>.<device>", but 7.x
+// looks for "<lid>_1.<device>", so after upgrading every old LID session looks
+// missing (NO_SESSION) even though it is still in the store. migrateSession()
+// only moves phone-number sessions to LIDs, not these. This opt-in helper
+// copies each legacy entry to the 7.x address once, before connecting; the
+// legacy entry is kept as a backup and an existing 7.x session is never
+// overwritten. Run it once at startup, normal sends pay nothing.
+function lidParts(jid) {
+  const [user, device] = String(jid).split('@')[0].split(':')
+  return { user, device: Number(device) || 0 }
+}
+
+export function legacyLidSessionAddress(jid, device) {
+  const p = lidParts(jid)
+  return `${p.user}.${device ?? p.device}`
+}
+
+export function lidSessionAddress(jid, device) {
+  const p = lidParts(jid)
+  return `${p.user}_1.${device ?? p.device}`
+}
+
+export async function migrateLegacyLidSessions(keys, lidJids = [], { devices } = {}) {
+  if (typeof keys?.get !== 'function' || typeof keys?.set !== 'function')
+    throw new Error('A keys store with get/set is required (state.keys)')
+  const result = { migrated: 0, skipped: 0, missing: 0, migratedIds: [] }
+  for (const jid of lidJids) {
+    if (!isLidJid(jid)) { result.skipped++; continue }
+    for (const device of devices ?? [lidParts(jid).device]) {
+      const legacyId = legacyLidSessionAddress(jid, device)
+      const newId = lidSessionAddress(jid, device)
+      const found = await keys.get('session', [legacyId, newId])
+      if (found?.[newId] != null) { result.skipped++; continue }
+      if (found?.[legacyId] == null) { result.missing++; continue }
+      await keys.set({ session: { [newId]: found[legacyId] } })
+      result.migrated++; result.migratedIds.push(newId)
+    }
+  }
+  return result
+}
