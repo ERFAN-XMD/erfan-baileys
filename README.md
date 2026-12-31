@@ -190,6 +190,8 @@ import {
 | **Session** | `refreshSession`, `sendWithFreshSession`, `isLidJid` | Force a fresh Signal session before sending when a recipient keeps requesting retries and delivery stalls (upstream WhiskeySockets/Baileys#3556); opt-in, normal sends stay fast |
 | **LID migration** | `migrateLegacyLidSessions`, `lidSessionAddress`, `legacyLidSessionAddress` | After upgrading 6.7.x → 7.x, old `@lid` sessions sit under `<lid>.<device>` while 7.x reads `<lid>_1.<device>`, so they look missing (upstream WhiskeySockets/Baileys#3598). Run once before connecting with your known LID JIDs; copies to the 7.x address, keeps the legacy entry, never overwrites |
 
+| **Reconnect** | `reconnectPlan`, `waitBeforeReconnect`, `disconnectStatusCode` | Baileys reports why a socket closed but ships no reconnect policy, so bots reconnect instantly in a loop and drop again together (408/428/513, upstream WhiskeySockets/Baileys#3078). This returns a plan: never reconnect on 401 logged-out / 403 / 440 replaced, restart fast on 515, otherwise exponential backoff with jitter so sessions do not all return at once |
+
 Run the helper tests with:
 
 ```bash

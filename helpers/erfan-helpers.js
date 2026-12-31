@@ -279,3 +279,48 @@ export async function migrateLegacyLidSessions(keys, lidJids = [], { devices } =
   }
   return result
 }
+
+// --- Batch 5: reconnect policy (upstream WhiskeySockets/Baileys#3078) ---
+// Baileys reports why a socket closed but ships no reconnect policy, so most
+// bots reconnect instantly in a tight loop: several sessions drop together
+// (408/428/513), all reconnect within seconds, and disconnect again. Worse,
+// a 401 (logged out) or 440 (another session took over) can never succeed by
+// reconnecting, yet loops forever. This opt-in helper turns a disconnect into
+// a plan: never reconnect when it cannot work, restart fast on 515, and back
+// off exponentially with jitter otherwise. It only runs on disconnect, so a
+// connected bot pays nothing.
+const NO_RECONNECT = {
+  401: 'logged-out',          // session removed: pair again, reconnect cannot help
+  403: 'forbidden',           // account restricted/banned
+  411: 'multidevice-mismatch',
+  440: 'connection-replaced'  // another session took over; reconnecting fights it
+}
+
+export function disconnectStatusCode(error) {
+  const code = typeof error === 'number' ? error
+    : error?.output?.statusCode ?? error?.statusCode ?? error?.code
+  const n = Number(code)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+export function reconnectPlan(error, attempt = 0, { baseMs = 2000, maxMs = 60000, jitterMs = 1000, maxAttempts = 0 } = {}) {
+  const statusCode = disconnectStatusCode(error)
+  const tries = Math.max(0, Math.floor(Number(attempt) || 0))
+  if (statusCode != null && NO_RECONNECT[statusCode])
+    return { shouldReconnect: false, statusCode, attempt: tries, delayMs: 0, reason: NO_RECONNECT[statusCode] }
+  if (maxAttempts > 0 && tries >= maxAttempts)
+    return { shouldReconnect: false, statusCode, attempt: tries, delayMs: 0, reason: 'max-attempts' }
+  // 515 = restartRequired (e.g. right after pairing): reconnect almost at once.
+  const backoff = statusCode === 515 ? 500 : Math.min(maxMs, baseMs * 2 ** tries)
+  const jitter = jitterMs > 0 ? Math.floor(Math.random() * jitterMs) : 0
+  return {
+    shouldReconnect: true, statusCode, attempt: tries, delayMs: backoff + jitter,
+    reason: statusCode === 515 ? 'restart-required' : 'transient'
+  }
+}
+
+export async function waitBeforeReconnect(error, attempt = 0, options) {
+  const plan = reconnectPlan(error, attempt, options)
+  if (plan.shouldReconnect && plan.delayMs > 0) await sleep(plan.delayMs)
+  return plan
+}

@@ -77,3 +77,27 @@ const mig2 = await h.migrateLegacyLidSessions(mockKeys, ['22222222222222@lid'])
 assert.equal(mig2.migrated, 0) // idempotent: second run migrates nothing
 await assert.rejects(() => h.migrateLegacyLidSessions({}, []), /keys store/)
 console.log('erfan-helpers batch 4: legacy LID session migration tests passed')
+
+// batch 5: reconnect policy (pure logic + short sleep, no network)
+assert.equal(h.disconnectStatusCode({ output: { statusCode: 408 } }), 408)
+assert.equal(h.disconnectStatusCode(428), 428)
+assert.equal(h.disconnectStatusCode(new Error('boom')), null)
+assert.equal(h.reconnectPlan(401).shouldReconnect, false)  // logged out: never loop
+assert.equal(h.reconnectPlan(401).reason, 'logged-out')
+assert.equal(h.reconnectPlan({ output: { statusCode: 440 } }).reason, 'connection-replaced')
+assert.equal(h.reconnectPlan(403).shouldReconnect, false)
+assert.deepEqual(
+  [0, 1, 2, 3].map(a => h.reconnectPlan(408, a, { jitterMs: 0 }).delayMs),
+  [2000, 4000, 8000, 16000])                                 // exponential backoff
+assert.equal(h.reconnectPlan(513, 10, { jitterMs: 0 }).delayMs, 60000) // capped
+assert.equal(h.reconnectPlan(515, 0, { jitterMs: 0 }).delayMs, 500)    // restart fast
+assert.equal(h.reconnectPlan(428, 3, { jitterMs: 0, maxAttempts: 3 }).reason, 'max-attempts')
+const jittered = h.reconnectPlan(408, 0, { jitterMs: 1000 }).delayMs
+assert.ok(jittered >= 2000 && jittered < 3000)               // jitter spreads sessions
+const t0 = Date.now()
+const waited = await h.waitBeforeReconnect(428, 0, { baseMs: 30, jitterMs: 0 })
+assert.equal(waited.shouldReconnect, true)
+assert.ok(Date.now() - t0 >= 25)                             // actually waited
+const noWait = await h.waitBeforeReconnect(401)
+assert.equal(noWait.shouldReconnect, false)
+console.log('erfan-helpers batch 5: reconnect policy tests passed')
