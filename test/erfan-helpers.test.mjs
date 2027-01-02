@@ -101,3 +101,28 @@ assert.ok(Date.now() - t0 >= 25)                             // actually waited
 const noWait = await h.waitBeforeReconnect(401)
 assert.equal(noWait.shouldReconnect, false)
 console.log('erfan-helpers batch 5: reconnect policy tests passed')
+
+// batch 6: deaf-session watchdog (mock event emitter, no network)
+import { EventEmitter } from 'node:events'
+assert.equal(h.isStaleSession(1000, 5000, 5999), false)
+assert.equal(h.isStaleSession(1000, 5000, 6000), true)
+assert.equal(h.isStaleSession('bad', 5000, 99999), false)
+const ev = new EventEmitter()
+let staleCalls = 0
+const wd = h.createDeafSessionWatchdog({ ev }, { idleMs: 40, checkMs: 10, onStale: () => { staleCalls++ } })
+assert.equal(wd.isStale(), false)
+await h.sleep(90)
+assert.equal(staleCalls, 1)                 // fired once for the idle stretch
+assert.equal(wd.isStale(), true)
+ev.emit('messages.upsert', {})              // activity resets the watchdog
+assert.equal(wd.isStale(), false)
+await h.sleep(90)
+assert.equal(staleCalls, 2)                 // new idle stretch alerts again
+ev.emit('connection.update', { connection: 'close' })
+await h.sleep(90)
+assert.equal(staleCalls, 2)                 // closed socket never alerts
+wd.stop()
+assert.equal(ev.listenerCount('messages.upsert'), 0) // listeners cleaned up
+assert.throws(() => h.createDeafSessionWatchdog({}, { onStale: () => {} }), /ev\.on/)
+assert.throws(() => h.createDeafSessionWatchdog({ ev: new EventEmitter() }, {}), /onStale/)
+console.log('erfan-helpers batch 6: deaf-session watchdog tests passed')

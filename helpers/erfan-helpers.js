@@ -324,3 +324,67 @@ export async function waitBeforeReconnect(error, attempt = 0, options) {
   if (plan.shouldReconnect && plan.delayMs > 0) await sleep(plan.delayMs)
   return plan
 }
+
+// --- Batch 6: deaf-session watchdog (upstream WhiskeySockets/Baileys#2491) ---
+// After 30+ minutes a session can go "deaf": the WebSocket stays open,
+// keepAlive pings succeed and connection.update never fires close, yet
+// messages.upsert stops entirely, so the bot looks healthy while receiving
+// nothing. Baileys ships no detection for this. This opt-in watchdog watches
+// incoming activity only; if nothing arrives for idleMs while connected, it
+// calls onStale once per idle stretch so the app can reconnect (for example
+// sock.ws.close(), then reconnect with reconnectPlan above). It adds one
+// unref'd timer and a few event listeners, so a busy bot pays ~nothing.
+// Pick idleMs above your normal quiet periods (default 15 minutes): a bot in
+// silent chats will look idle even when healthy, so treat onStale as
+// "probably deaf, reconnect", not proof.
+const ACTIVITY_EVENTS = [
+  'messages.upsert', 'message-receipt.update', 'messages.update',
+  'presence.update', 'chats.update', 'groups.update'
+]
+
+export function isStaleSession(lastActivityAt, idleMs = 900000, now = Date.now()) {
+  const last = Number(lastActivityAt)
+  return Number.isFinite(last) && now - last >= idleMs
+}
+
+export function createDeafSessionWatchdog(sock, { idleMs = 900000, checkMs = 60000, onStale } = {}) {
+  if (typeof sock?.ev?.on !== 'function')
+    throw new Error('A socket with ev.on is required (sock.ev)')
+  if (typeof onStale !== 'function')
+    throw new Error('onStale callback is required, e.g. () => sock.ws.close()')
+  let lastActivityAt = Date.now()
+  let connected = true
+  let alerted = false
+  let stopped = false
+  const touch = () => { lastActivityAt = Date.now(); alerted = false }
+  const onConnection = update => {
+    if (update?.connection === 'open') { connected = true; touch() }
+    else if (update?.connection === 'close') connected = false
+  }
+  for (const event of ACTIVITY_EVENTS) sock.ev.on(event, touch)
+  sock.ev.on('connection.update', onConnection)
+  const timer = setInterval(() => {
+    if (stopped || !connected || alerted) return
+    if (!isStaleSession(lastActivityAt, idleMs)) return
+    alerted = true
+    try {
+      const r = onStale({ lastActivityAt, idleForMs: Date.now() - lastActivityAt, idleMs })
+      if (r?.catch) r.catch(() => {})
+    } catch { /* a failing reconnect hook must not crash the watchdog */ }
+  }, Math.max(10, checkMs))
+  timer.unref?.()
+  return {
+    touch,
+    lastActivityAt: () => lastActivityAt,
+    isStale: () => connected && isStaleSession(lastActivityAt, idleMs),
+    stop() {
+      stopped = true
+      clearInterval(timer)
+      const off = sock.ev.off?.bind(sock.ev) || sock.ev.removeListener?.bind(sock.ev)
+      if (off) {
+        for (const event of ACTIVITY_EVENTS) off(event, touch)
+        off('connection.update', onConnection)
+      }
+    }
+  }
+}

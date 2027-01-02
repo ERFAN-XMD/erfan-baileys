@@ -47,3 +47,5 @@ export declare function migrateLegacyLidSessions(keys: any, lidJids?: string[], 
 export declare function disconnectStatusCode(error: any): number | null
 export declare function reconnectPlan(error: any, attempt?: number, opts?: { baseMs?: number; maxMs?: number; jitterMs?: number; maxAttempts?: number }): { shouldReconnect: boolean; statusCode: number | null; attempt: number; delayMs: number; reason: string }
 export declare function waitBeforeReconnect(error: any, attempt?: number, opts?: { baseMs?: number; maxMs?: number; jitterMs?: number; maxAttempts?: number }): Promise<{ shouldReconnect: boolean; statusCode: number | null; attempt: number; delayMs: number; reason: string }>
+export declare function isStaleSession(lastActivityAt: number, idleMs?: number, now?: number): boolean
+export declare function createDeafSessionWatchdog(sock: any, opts: { idleMs?: number; checkMs?: number; onStale: (info: { lastActivityAt: number; idleForMs: number; idleMs: number }) => void | Promise<void> }): { touch(): void; lastActivityAt(): number; isStale(): boolean; stop(): void }
